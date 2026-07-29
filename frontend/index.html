@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Visual RAG Chatbot Playground</title>
+    <!-- Google Fonts for premium typography -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+    <!-- FontAwesome for icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Top Navigation / Status Header -->
+        <header class="app-header">
+            <div class="logo">
+                <i class="fa-solid fa-brain accent-icon"></i>
+                <h1>RAG<span>Insight</span></h1>
+            </div>
+            
+            <div class="status-bar">
+                <div class="status-item" id="engine-status">
+                    <span class="status-dot pulsing"></span>
+                    <span class="status-label">LLM Engine: Connecting...</span>
+                </div>
+                <div class="status-item" id="file-status">
+                    <i class="fa-solid fa-file-pdf"></i>
+                    <span class="status-label">No Document Loaded</span>
+                </div>
+                <button id="clear-db-btn" class="btn btn-danger-outline" title="Clear Vector Store">
+                    <i class="fa-solid fa-trash-can"></i> Clear Store
+                </button>
+            </div>
+        </header>
+
+        <!-- Main Layout Split -->
+        <main class="app-main">
+            <!-- Left Side: Upload & Chat -->
+            <section class="left-panel">
+                <!-- PDF Upload Zone (Visible if no file loaded, collapsible) -->
+                <div class="card upload-card" id="upload-section">
+                    <div class="card-header">
+                        <h3><i class="fa-solid fa-cloud-arrow-up"></i> Upload PDF Document</h3>
+                        <p class="subtitle">Extract, chunk, and embed your document into the Vector Store</p>
+                    </div>
+                    <div class="card-body">
+                        <div class="drop-zone" id="drop-zone">
+                            <i class="fa-regular fa-file-pdf drop-icon"></i>
+                            <p class="drop-text">Drag and drop your PDF here or <span>browse files</span></p>
+                            <input type="file" id="file-input" accept="application/pdf" style="display: none;">
+                        </div>
+                        
+                        <div class="settings-row">
+                            <div class="input-group">
+                                <label for="chunk-size-input">Chunk Size (chars)</label>
+                                <input type="number" id="chunk-size-input" value="500" min="100" max="2000">
+                            </div>
+                            <div class="input-group">
+                                <label for="chunk-overlap-input">Chunk Overlap</label>
+                                <input type="number" id="chunk-overlap-input" value="100" min="0" max="500">
+                            </div>
+                        </div>
+                        
+                        <div class="progress-container" id="upload-progress" style="display: none;">
+                            <div class="progress-bar">
+                                <div class="progress-fill" style="width: 0%"></div>
+                            </div>
+                            <div class="progress-text">Processing text & generating embeddings...</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Chat Sandbox -->
+                <div class="card chat-card">
+                    <div class="card-header chat-header">
+                        <div class="chat-title-info">
+                            <h3><i class="fa-regular fa-comments"></i> RAG Chat Session</h3>
+                            <span class="badge" id="chat-badge">Waiting for PDF</span>
+                        </div>
+                    </div>
+                    
+                    <div class="card-body chat-body" id="chat-messages">
+                        <!-- Default onboarding message -->
+                        <div class="message system-message">
+                            <div class="message-avatar"><i class="fa-solid fa-robot"></i></div>
+                            <div class="message-content">
+                                <p>Welcome to <strong>RAGInsight</strong>! To understand how Retrieval-Augmented Generation works:</p>
+                                <ol>
+                                    <li>Upload a PDF file above.</li>
+                                    <li>Watch how it gets parsed and split into chunks in the **RAG Inspector** panel on the right.</li>
+                                    <li>Ask a question! You'll see which chunks were retrieved, their similarity scores, and the generated prompt under the hood.</li>
+                                </ol>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="card-footer chat-footer">
+                        <form id="chat-form" class="chat-input-form">
+                            <input type="text" id="query-input" placeholder="Upload a PDF to start chatting..." disabled required autocomplete="off">
+                            <button type="submit" id="send-btn" class="btn btn-primary" disabled>
+                                <i class="fa-solid fa-paper-plane"></i>
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Right Side: RAG Inspector -->
+            <section class="right-panel">
+                <div class="card inspector-card">
+                    <div class="card-header inspector-header">
+                        <div class="header-icon-title">
+                            <i class="fa-solid fa-magnifying-glass-chart"></i>
+                            <h3>RAG Debugger & Inspector</h3>
+                        </div>
+                        <div class="inspector-tabs">
+                            <button class="tab-btn active" data-tab="tab-chunks"><i class="fa-solid fa-cubes"></i> Chunks Map</button>
+                            <button class="tab-btn" data-tab="tab-retrieval"><i class="fa-solid fa-bullseye"></i> Search Score</button>
+                            <button class="tab-btn" data-tab="tab-prompt"><i class="fa-solid fa-code"></i> Generated Prompt</button>
+                        </div>
+                    </div>
+                    
+                    <div class="card-body inspector-body">
+                        <!-- Tab 1: All Chunks Map -->
+                        <div class="tab-content active" id="tab-chunks">
+                            <div class="info-banner">
+                                <i class="fa-solid fa-circle-info"></i>
+                                <span>This lists all text segments extracted from the PDF. They are converted into embeddings and stored in our DIY vector database.</span>
+                            </div>
+                            <div class="chunks-grid" id="chunks-grid">
+                                <div class="empty-state">
+                                    <i class="fa-solid fa-cubes"></i>
+                                    <p>No chunks generated yet. Upload a PDF to visualize chunks.</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Tab 2: Retrieval Scores -->
+                        <div class="tab-content" id="tab-retrieval">
+                            <div class="info-banner">
+                                <i class="fa-solid fa-chart-line"></i>
+                                <span>Cosine similarity score shows semantic closeness. Top matched chunks are retrieved for LLM prompt augmentation.</span>
+                            </div>
+                            
+                            <div class="vector-visualizer" id="vector-visualizer" style="display: none;">
+                                <h4>Query Embedding (Snippet - First 10 Dimensions)</h4>
+                                <div class="vector-dims-row" id="query-vector-dims">
+                                    <!-- Dynamic dimensions -->
+                                </div>
+                            </div>
+
+                            <div class="retrieval-results" id="retrieval-results">
+                                <div class="empty-state">
+                                    <i class="fa-solid fa-ranking-star"></i>
+                                    <p>Ask a question to see the Cosine Similarity retrieval ranking.</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Tab 3: Generated Prompt -->
+                        <div class="tab-content" id="tab-prompt">
+                            <div class="info-banner">
+                                <i class="fa-solid fa-terminal"></i>
+                                <span>This is the complete text (system guidelines + retrieved context chunks + user question) submitted to the Gemini model.</span>
+                            </div>
+                            <div class="prompt-builder-view">
+                                <div class="prompt-section">
+                                    <div class="section-label">System Instruction</div>
+                                    <pre class="code-block" id="prompt-system">No system instructions generated yet.</pre>
+                                </div>
+                                <div class="prompt-section">
+                                    <div class="section-label">Augmented Context & User Input</div>
+                                    <pre class="code-block" id="prompt-user">No prompt constructed yet.</pre>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Toast Notifications -->
+    <div id="toast" class="toast"></div>
+
+    <script src="app.js"></script>
+</body>
+</html>
